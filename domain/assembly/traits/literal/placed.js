@@ -61,7 +61,7 @@ export const PLACED = traits.define("PLACED", {
         throw error;
       });
       const root = found.find((symbol) => symbol.slug === kind);
-      const row = this.create({ slug, mode: modeId(mode) ?? root.mode, traits: held, trait: data.trait ?? {} });
+      const row = this.create({ slug, mode: modeId(mode) ?? root.mode, daemon: root.daemon, traits: held, trait: data.trait ?? {} });
       for (const symbol of found) row.symbols.add(symbol);
       await this.em.flush();
       return row;

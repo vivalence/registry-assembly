@@ -120,7 +120,7 @@ export const aperture = new Vector()
       }
       const root = ctx.mode.mountpoint.absolute;
       const intake = intakeOf(name);
-      await paladin.state.dir(join(root, intake));
+      await paladin.write.dir(join(root, intake));
       await Deno.writeFile(join(root, intake, name), bytes);
       say("OK", `route: ${spec.route}`);
       say("OK", `${megabytes(bytes.length)} landed on the intake`);

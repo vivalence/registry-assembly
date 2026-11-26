@@ -25,11 +25,14 @@ export const scripted = (script) => {
     type: "dialogue",
     id: "dialogue-1",
     tune: [0.5, 0.5, 0.5],
-    channels: { in: ["text", "tool_result"], out: ["text", "tool_use", "object"] },
-    via: {
-      render: async (request) => {
-        seen.push(JSON.parse(JSON.stringify({ ...request, tools: request.tools?.map((tool) => tool.name), ...(request.output && { output: { schema: "(v schema)" } }) })));
-        return script(request, seen.length - 1);
+    channels: {
+      render: {
+        in: [{ type: "text" }, { type: "tool_result" }, { type: "tool_use" }],
+        out: [{ type: "text" }, { type: "tool_use" }, { type: "object" }],
+        via: async (request) => {
+          seen.push(JSON.parse(JSON.stringify({ ...request, tools: request.tools?.map((tool) => tool.name), ...(request.output && { output: { schema: "(v schema)" } }) })));
+          return script(request, seen.length - 1);
+        },
       },
     },
   }]);

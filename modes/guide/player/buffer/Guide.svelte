@@ -6,9 +6,9 @@
 
   const { terminal, buffer, skin } = $props();
   const data = buffer.$data ?? null;
-  const files = terminal.client.runtime.entities.file.$entities;
+  const files = buffer.mode.daemon.$files;
 
-  const SCREEN = { guide: null, step: 0, done: [], explode: 0, ghost: false, view: null, focus: null, lightbox: null };
+  const SCREEN = { guide: null, step: 0, done: [], explode: 0, ghost: false, view: null, focus: null, lightbox: null, sidebar: true };
   const screened = (held = {}) => ({ ...SCREEN, ...held });
 
   let local = $state(screened(buffer.data ?? {}));
@@ -54,7 +54,7 @@
 
   const asset = (path) =>
     path
-      ? ($files.find((file) => file.path === path && file.mode.daemon === buffer.mode.daemon)?.url ?? null)
+      ? ($files.find((file) => file.path === path)?.url ?? null)
       : null;
 
   async function refresh() {
@@ -123,10 +123,12 @@
   });
   const stageEntries = $derived(entriesOf(fold, { asset, geometry }));
   const focused = $derived(local.focus && local.focus.step === step ? local.focus : null);
-  const framed = $derived(focused ? focused.slugs : null);
+  const framedKey = $derived(focused ? focused.slugs.join("\n") : null);
+  const framed = $derived(framedKey === null ? null : framedKey.split("\n").filter(Boolean));
 
   const layout = $derived(width >= 1200 ? "wide" : width < 768 ? "phone" : height > width ? "docked" : "float");
   const split = $derived(layout === "docked" || layout === "phone");
+  const folded = $derived(!split && !local.sidebar);
   const where = $derived(step === 0 ? "Overview" : (groups.find((group) => group.steps.some((row) => row.n === step))?.name ?? ""));
   const PEEK = 132;
   const stops = $derived({ peek: PEEK, shown: Math.round(height * 0.57), full: height });
@@ -166,7 +168,7 @@
 
   const patchFor = (index) => {
     const at = index > 0 ? steps[index - 1]?.trait?.STAGED : guide?.trait?.STAGED;
-    return { step: index, view: null, focus: null, lightbox: null, explode: at && "explode" in at ? at.explode : index === 0 ? 0.75 : 0, ghost: at && "ghost" in at ? at.ghost : false };
+    return { step: index, view: null, focus: null, lightbox: null, explode: at && "explode" in at ? at.explode : 0, ghost: at && "ghost" in at ? at.ghost : false };
   };
   const goTo = (index) => retain(patchFor(Math.max(0, Math.min(n, index))));
   const go = (delta) => goTo(step + delta);
@@ -299,12 +301,12 @@
     {#if body.images.length}
       <div class="images">
         {#each body.images as image, k (image)}
-          <button class="image" onclick={() => openBox(body.images, k)}><img src={asset(image)} alt="" /><span class="page">{k + 1}</span></button>
+          <button class="guide-image" onclick={() => openBox(body.images, k)}><img src={asset(image)} alt="" /><span class="page">{k + 1}</span></button>
         {/each}
       </div>
     {/if}
     {#if body.tools.length}
-      <div class="tools"><span class="label">Tools</span>{#each body.tools as tool (tool)}<span class="tool">⚒ {tool}</span>{/each}</div>
+      <div class="guide-tools"><span class="label">Tools</span>{#each body.tools as tool (tool)}<span class="guide-tool">⚒ {tool}</span>{/each}</div>
     {/if}
     {#if inline}
       {#if step === 0}
@@ -345,7 +347,7 @@
 {/snippet}
 
 {#snippet picker()}
-  <div class="head">
+  <div class="guide-head">
     <div class="title">Guides</div>
     <div class="source">{loaded ? (guides.length ? "pick one to build" : "the daemon holds no guide yet") : "reading the daemon…"}</div>
   </div>
@@ -365,8 +367,8 @@
   {#if body}{@render content(false)}{/if}
 {/snippet}
 
-<div class="player {layout}" role="application" aria-label="Assembly guide" bind:clientWidth={width} bind:clientHeight={height}>
-  <div class="field" class:dragging style={layout === "phone" ? `bottom:${Math.min(sheetHeight, stops.shown)}px` : null}>
+<div class="player {layout}" class:guide-folded={folded} role="application" aria-label="Assembly guide" bind:clientWidth={width} bind:clientHeight={height}>
+  <div class="guide-field" class:guide-dragging={dragging} style={layout === "phone" ? `bottom:${Math.min(sheetHeight, stops.shown)}px` : null}>
     <Stage
       entries={stageEntries}
       {status}
@@ -401,11 +403,11 @@
     {/if}
   </div>
 
-  <div class="panel" class:columns={layout === "docked" && !!local.guide} class:dragging style={layout === "phone" ? `height:${sheetHeight}px` : null}>
+  <div class="guide-panel" class:columns={layout === "docked" && !!local.guide} class:guide-dragging={dragging} style={layout === "phone" ? `height:${sheetHeight}px` : null}>
     {#if !local.guide}
       {@render picker()}
     {:else if !split}
-      <div class="head">
+      <div class="guide-head">
         <div class="title">{guide?.name ?? local.guide}</div>
         <div class="source">{guide?.trait?.LABELED?.description ?? (held ? "" : "reading…")}</div>
         <div class="progress">
@@ -415,15 +417,15 @@
       </div>
       <div class="list" bind:this={list}>{@render rows(true)}</div>
       <div class="foot">
-        <button class="back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
+        <button class="guide-back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
         <button class="next" onclick={advance}>{nextLabel}</button>
       </div>
     {:else if layout === "docked"}
       <div class="list steps" bind:this={list}>{@render rows(false)}</div>
-      <div class="pane">
+      <div class="guide-pane">
         <div class="pane-body">{@render opened()}</div>
         <div class="foot">
-          <button class="back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
+          <button class="guide-back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
           {#if step > 0}
             <button class="done" class:is={isDone} onclick={toggleDone}>{isDone ? "✓ Completed" : "Completed"}</button>
             <button class="next short" onclick={advance}>{nextLabel}</button>
@@ -441,13 +443,21 @@
       {/if}
       <div class="foot stacked">
         {#if step > 0 && !peeked}<button class="done" class:is={isDone} onclick={toggleDone}>{isDone ? "✓ Completed" : "Completed"}</button>{/if}
-        <div class="pair">
-          <button class="back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
+        <div class="guide-pair">
+          <button class="guide-back" disabled={step === 0} onclick={() => go(-1)}>Back</button>
           <button class="next" onclick={advance}>{nextLabel}</button>
         </div>
       </div>
     {/if}
   </div>
+
+  {#if !split}
+    <button
+      class="guide-fold"
+      aria-label={folded ? "Show sidebar" : "Collapse sidebar"}
+      title={folded ? "Show sidebar" : "Collapse sidebar"}
+      onclick={() => retain({ sidebar: folded })}>{folded ? "»" : "«"}</button>
+  {/if}
 
   {#if toc && layout === "phone" && local.guide}
     <div class="toc">
@@ -461,7 +471,7 @@
 
   {#if local.lightbox}
     {@const box = local.lightbox}
-    <div class="scrim" role="presentation" onclick={closeBox}>
+    <div class="guide-scrim" role="presentation" onclick={closeBox}>
       <div class="box" role="presentation" onclick={(event) => event.stopPropagation()}>
         <img src={asset(box.list[box.k])} alt="" />
         <div class="box-foot">
@@ -545,14 +555,14 @@
   .player :global(*) {
     box-sizing: border-box;
   }
-  .field {
+  .guide-field {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
     left: 412px;
   }
-  .scrim {
+  .guide-scrim {
     position: absolute;
     inset: 0 0 0 412px;
     background: color-mix(in srgb, var(--ink) 55%, transparent);
@@ -592,7 +602,7 @@
   }
   .ghost-btn,
   .solid-btn,
-  .back,
+  .guide-back,
   .next,
   .primary,
   .done {
@@ -612,7 +622,7 @@
     color: var(--paper);
     padding: 5px 12px;
   }
-  .panel {
+  .guide-panel {
     position: absolute;
     left: 16px;
     top: 16px;
@@ -626,7 +636,7 @@
     overflow: hidden;
     z-index: 3;
   }
-  .head {
+  .guide-head {
     padding: 16px 20px 12px;
     border-bottom: 1px solid var(--line);
   }
@@ -793,7 +803,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
   }
-  .image {
+  .guide-image {
     position: relative;
     border: 0;
     padding: 0;
@@ -803,7 +813,7 @@
     aspect-ratio: 4 / 3;
     background: var(--paper-2);
   }
-  .image img {
+  .guide-image img {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -820,7 +830,7 @@
     border-radius: 2px;
     padding: 0 4px;
   }
-  .tools {
+  .guide-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -829,12 +839,12 @@
     padding-top: 10px;
     border-top: 1px solid var(--step-deep);
   }
-  .tools .label {
+  .guide-tools .label {
     font-size: 11px;
     color: var(--dim);
     margin-right: 2px;
   }
-  .tool {
+  .guide-tool {
     border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 3px 8px;
@@ -916,7 +926,7 @@
     display: flex;
     gap: 8px;
   }
-  .back {
+  .guide-back {
     flex: none;
     padding: 0 16px;
     height: 40px;
@@ -926,7 +936,7 @@
     color: var(--ink);
     font-size: 14px;
   }
-  .back:disabled {
+  .guide-back:disabled {
     border-color: var(--hair);
     color: var(--dim);
     cursor: default;
@@ -939,6 +949,7 @@
     background: var(--ink);
     color: var(--paper);
     font-size: 14px;
+    text-align: center;
   }
   .notice {
     position: absolute;
@@ -962,44 +973,77 @@
     cursor: pointer;
     font-size: 14px;
   }
-  .float .field,
-  .float .scrim {
+  .float .guide-field,
+  .float .guide-scrim {
     left: 352px;
   }
-  .float .panel {
+  .float .guide-panel {
     width: 320px;
   }
-  .docked .field {
+  .guide-fold {
+    position: absolute;
+    top: 28px;
+    left: 356px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--control-edge);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 600 14px var(--font-family-body);
+    text-align: center;
+    cursor: pointer;
+    z-index: 4;
+  }
+  .float .guide-fold {
+    left: 296px;
+  }
+  .player.guide-folded .guide-fold {
+    top: 16px;
+    left: 16px;
+  }
+  .wide .guide-head,
+  .float .guide-head {
+    padding-right: 56px;
+  }
+  .player.guide-folded .guide-panel {
+    display: none;
+  }
+  .player.guide-folded .guide-field,
+  .player.guide-folded .guide-scrim {
+    left: 0;
+  }
+  .docked .guide-field {
     left: 0;
     bottom: 460px;
   }
-  .docked .panel,
-  .phone .panel {
+  .docked .guide-panel,
+  .phone .guide-panel {
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
   }
-  .docked .panel {
+  .docked .guide-panel {
     top: auto;
     height: 460px;
     border-radius: 12px 12px 0 0;
     box-shadow: 0 -4px 20px color-mix(in srgb, var(--ink) 10%, transparent);
   }
-  .panel.columns {
+  .guide-panel.columns {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
   }
-  .docked .scrim,
-  .phone .scrim {
+  .docked .guide-scrim,
+  .phone .guide-scrim {
     left: 0;
     z-index: 8;
   }
-  .phone .field {
+  .phone .guide-field {
     left: 0;
     transition: bottom 0.2s ease;
   }
-  .phone .panel {
+  .phone .guide-panel {
     top: auto;
     transition: height 0.2s ease;
     border-radius: 14px 14px 0 0;
@@ -1026,7 +1070,7 @@
     color: var(--ink);
     font-weight: 700;
   }
-  .pane {
+  .guide-pane {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -1071,7 +1115,7 @@
     font-size: 14px;
     margin-top: 0;
   }
-  .docked .foot .back {
+  .docked .foot .guide-back {
     padding: 0 18px;
   }
   .foot .done {
@@ -1081,8 +1125,8 @@
     flex: none;
     padding: 0 18px;
   }
-  .phone .panel.dragging,
-  .phone .field.dragging {
+  .phone .guide-panel.guide-dragging,
+  .phone .guide-field.guide-dragging {
     transition: none;
   }
   .peek {
@@ -1133,11 +1177,11 @@
     height: 48px;
     font-size: 15px;
   }
-  .pair {
+  .guide-pair {
     display: flex;
     gap: 8px;
   }
-  .pair button {
+  .guide-pair button {
     flex: 1;
   }
   .card {

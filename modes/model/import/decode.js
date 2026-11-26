@@ -56,7 +56,7 @@ export const decode = async ({ root, name, format, settings = {}, into = null },
   const landed = intakeOf(name);
   const intake = into ? `${landed}/${into}` : landed;
   const out = join(root, intake);
-  await paladin.state.dir(out);
+  await paladin.write.dir(out);
   let source = join(root, landed, name);
   let importer = format;
   if (spec.cad) {

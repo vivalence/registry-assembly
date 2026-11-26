@@ -14,7 +14,7 @@ export const commit = async (ctx, read, settings, say) => {
   const taken = new Set(held.map((row) => row.slug));
   const parts = named(fold(kept, settings.fold), taken);
   say("ONTO", `${kept.length} object(s) read as ${parts.length} part(s) — fold by ${settings.fold}`);
-  await paladin.state.dir(join(root, "parts"));
+  await paladin.write.dir(join(root, "parts"));
   for (const part of parts) {
     const file = `parts/${part.slug}.glb`;
     await Deno.copyFile(join(root, read.intake, part.file), join(root, file));
